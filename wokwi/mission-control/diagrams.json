@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "author": "AsteroidShield team",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-ili9341",
+      "id": "tft",
+      "top": -160,
+      "left": 230,
+      "rotate": 90,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led-ring",
+      "id": "ring",
+      "top": -170,
+      "left": -260,
+      "attrs": {
+        "pixels": "16"
+      }
+    },
+    {
+      "type": "wokwi-tm1637-7segment",
+      "id": "seg",
+      "top": -60,
+      "left": -300,
+      "attrs": {
+        "color": "red"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz",
+      "top": 170,
+      "left": -190,
+      "attrs": {
+        "volume": "1"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "knob",
+      "top": 180,
+      "left": 110,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-slide-potentiometer",
+      "id": "slide",
+      "top": 290,
+      "left": -40,
+      "attrs": {
+        "travelLength": "30"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnLaunch",
+      "top": 200,
+      "left": 220,
+      "attrs": {
+        "color": "green",
+        "label": "LAUNCH"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnMode",
+      "top": 270,
+      "left": 220,
+      "attrs": {
+        "color": "blue",
+        "label": "AUTO/MANUAL"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX0",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX0",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "tft:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "tft:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "tft:CS",
+      "esp:D15",
+      "orange",
+      []
+    ],
+    [
+      "tft:D/C",
+      "esp:D2",
+      "purple",
+      []
+    ],
+    [
+      "tft:RST",
+      "esp:D4",
+      "white",
+      []
+    ],
+    [
+      "tft:MOSI",
+      "esp:D23",
+      "blue",
+      []
+    ],
+    [
+      "tft:SCK",
+      "esp:D18",
+      "green",
+      []
+    ],
+    [
+      "tft:MISO",
+      "esp:D19",
+      "gray",
+      []
+    ],
+    [
+      "tft:LED",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "ring:DIN",
+      "esp:D13",
+      "green",
+      []
+    ],
+    [
+      "ring:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "ring:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "seg:CLK",
+      "esp:D22",
+      "yellow",
+      []
+    ],
+    [
+      "seg:DIO",
+      "esp:D21",
+      "orange",
+      []
+    ],
+    [
+      "seg:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "seg:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "bz:2",
+      "esp:D14",
+      "purple",
+      []
+    ],
+    [
+      "bz:1",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "knob:SIG",
+      "esp:D34",
+      "green",
+      []
+    ],
+    [
+      "knob:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "knob:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "slide:SIG",
+      "esp:D35",
+      "cyan",
+      []
+    ],
+    [
+      "slide:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "slide:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btnLaunch:1.l",
+      "esp:D32",
+      "green",
+      []
+    ],
+    [
+      "btnLaunch:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btnMode:1.l",
+      "esp:D33",
+      "blue",
+      []
+    ],
+    [
+      "btnMode:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
