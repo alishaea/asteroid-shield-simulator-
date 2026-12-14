@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AsteroidShield</title>
+<meta name="description" content="Monte Carlo asteroid deflection on CPU and GPU. A parallel programming project from Ramaiah Institute of Technology.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400;1,6..72,500&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sky:#061128; --deep:#040B1E; --panel:#0A1836; --line:#1B2C55;
+  --text:#E8EEF9; --muted:#93A3C4; --ember:#FF5D47; --safe:#3CD3A6; --orbit:#6DB3FF; --sun:#F4C95D;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--sky);color:var(--text);font:17px/1.6 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--orbit)}
+:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+h1,h2,h3{font-family:"Unbounded",sans-serif;font-weight:600;letter-spacing:-.01em;margin:0}
+h2{font-size:clamp(28px,4vw,44px);line-height:1.12;max-width:20ch}
+h3{font-size:19px;line-height:1.3}
+p{margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+section{padding:96px 0;border-top:1px solid var(--line);scroll-margin-top:60px}
+.lede{color:var(--muted);max-width:62ch;margin-top:16px;font-size:18px}
+
+/* ---------- hero ---------- */
+.hero{position:relative;min-height:92vh;display:flex;align-items:flex-end;border-top:none;padding:0;overflow:hidden;background:radial-gradient(ellipse at 20% 50%,#132457 0,var(--deep) 70%)}
+#heroCanvas{position:absolute;inset:0;width:100%;height:100%}
+.hero .wrap{position:relative;padding-bottom:72px;width:100%}
+.hero h1{font-size:clamp(40px,7.4vw,96px);line-height:.98;font-weight:800;max-width:11ch}
+.hero p.sub{margin-top:24px;max-width:46ch;font-size:19px;color:#C9D3EE}
+.log{display:flex;flex-wrap:wrap;gap:0;margin-top:40px;border:1px solid var(--line);border-radius:14px;background:rgba(7,16,48,.72);backdrop-filter:blur(4px);max-width:880px}
+.log div{flex:1 1 180px;padding:16px 20px;border-left:1px solid var(--line)}
+.log div:first-child{border-left:none}
+.log b{display:block;font-family:"Unbounded",sans-serif;font-size:24px;font-weight:600}
+.log span{color:var(--muted);font-size:14px}
+.cta.ghost{background:transparent;color:var(--text);border:1px solid var(--line);margin-left:10px}
+.cta{display:inline-block;margin-top:32px;background:var(--sun);color:#1B1400;font-weight:600;padding:14px 22px;border-radius:999px;text-decoration:none}
+
+/* ---------- lab ---------- */
+.lab{display:grid;grid-template-columns:340px 1fr;gap:32px;margin-top:40px;align-items:start}
+.controls{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:22px}
+.ctl label{display:flex;justify-content:space-between;font-weight:500}
+.ctl label output{color:var(--sun);font-weight:600}
+.ctl small{color:var(--muted);display:block;margin-top:4px;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--sun);margin-top:8px}
+.seg{display:flex;margin-top:8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;background:transparent;color:var(--text);border:0;border-left:1px solid var(--line);padding:9px 0;font:inherit;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--orbit);color:var(--deep);font-weight:600}
+.btn{border:0;border-radius:12px;padding:14px 18px;font:600 16px "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}
+.btn.go{background:var(--sun);color:#1B1400}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:wait}
+.viewer{position:relative;background:var(--deep);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+#labCanvas{display:block;width:100%;aspect-ratio:16/10}
+.readout{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
+.readout div{padding:14px 18px;border-left:1px solid var(--line)}
+.readout div:first-child{border-left:none}
+.readout b{display:block;font-family:"Unbounded",sans-serif;font-size:22px;font-weight:600}
+.readout span{color:var(--muted);font-size:13px}
+.legend{position:absolute;top:12px;left:14px;font-size:13px;color:var(--muted);display:flex;gap:16px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.race{margin-top:18px;color:var(--muted);font-size:15px}
+.bars{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:92px 1fr 70px;gap:10px;align-items:center;font-size:14px}
+.bar .track{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar .fill{height:100%;background:var(--orbit);border-radius:6px;width:0;transition:width .5s ease}
+
+/* ---------- steps ---------- */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:40px;counter-reset:s}
+.step{padding:0 24px 0 0;position:relative}
+.step:before{counter-increment:s;content:counter(s);font-family:"Unbounded",sans-serif;font-size:15px;color:var(--deep);background:var(--orbit);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;margin-bottom:16px}
+.step:after{content:"";position:absolute;top:15px;left:40px;right:12px;border-top:1px dashed var(--line)}
+.step:last-child:after{display:none}
+.step p{color:var(--muted);margin-top:8px;font-size:15px}
+.versions{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:48px}
+.ver{border-top:3px solid var(--line);padding-top:16px}
+.ver.cuda{border-top-color:var(--safe)} .ver.omp{border-top-color:var(--orbit)}
+.ver p{color:var(--muted);font-size:15px;margin-top:6px}
+.ver code{display:block;margin-top:12px;background:var(--deep);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;color:#CFE3FF;white-space:pre-wrap}
+
+/* ---------- results ---------- */
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;margin-top:40px;align-items:start}
+.chart{background:var(--deep);border:1px solid var(--line);border-radius:18px;padding:18px}
+.chart svg{width:100%;height:auto;display:block}
+.note{color:var(--muted);font-size:14px;margin-top:10px}
+.big{font-family:"Unbounded",sans-serif;font-size:clamp(48px,7vw,84px);font-weight:800;line-height:1;color:var(--safe)}
+.kv{margin-top:20px;display:flex;flex-direction:column;gap:14px}
+.kv div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:10px}
+.kv span{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+td.ok{color:var(--safe);font-weight:600}
+.match{margin-top:14px;display:inline-block;background:rgba(69,214,160,.12);color:var(--safe);border:1px solid rgba(69,214,160,.4);padding:8px 14px;border-radius:999px;font-weight:600}
+
+/* ---------- AI heatmap ---------- */
+.heat{display:grid;grid-template-columns:48px repeat(9,minmax(0,1fr));gap:3px;font-size:12px;line-height:1}
+.heat .c{aspect-ratio:1.6;border-radius:4px;cursor:pointer;border:0;padding:0;min-width:0;width:100%}
+.heat .lab{color:var(--muted);display:flex;align-items:center;justify-content:center}
+.heat .ylab{justify-content:flex-end;padding-right:6px}
+.tip{margin-top:12px;min-height:26px;font-size:15px}
+.imp{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+
+/* ---------- console ---------- */
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:40px}
+.shots figure{margin:0}
+.shots img{width:100%;border-radius:14px;border:1px solid var(--line);display:block}
+.shots figcaption{margin-top:10px;color:var(--muted);font-size:15px}
+.mc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;margin-top:40px;align-items:center}
+.mc-screen{background:#050A1F;border:10px solid #1D2B5C;border-radius:18px;box-shadow:0 0 0 1px var(--line)}
+.mc-screen canvas{display:block;width:100%;height:auto}
+.mc-parts{display:grid;grid-template-columns:1fr 1fr;gap:22px 28px}
+.mc-parts p{color:var(--muted);font-size:15px;margin-top:4px}
+.mc-cta{margin-top:8px}
+.mc-cta .note{max-width:60ch}
+@media (max-width:900px){.mc{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.mc-parts{grid-template-columns:1fr}}
+footer{padding:56px 0 72px;border-top:1px solid var(--line);color:var(--muted);font-size:15px}
+footer b{color:var(--text)}
+
+@media (max-width:900px){
+  .lab,.two{grid-template-columns:minmax(0,1fr)}
+  .steps,.versions{grid-template-columns:1fr 1fr;row-gap:32px}
+  .step:after{display:none}
+  .readout{grid-template-columns:1fr 1fr}
+  .readout div:nth-child(3){border-left:none}
+  .readout div{border-top:1px solid var(--line)}
+}
+@media (max-width:560px){
+  .steps,.versions,.shots{grid-template-columns:1fr}
+  section{padding:72px 0}
+}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:20;background:rgba(7,16,48,.86);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topbar .wrap{display:flex;align-items:center;gap:20px;height:60px}
+.topbar .brand{font-family:"Unbounded",sans-serif;font-weight:600;font-size:16px;color:var(--text);text-decoration:none;margin-right:auto}
+.topbar nav{display:flex;gap:18px;font-size:15px}
+.topbar nav a{color:var(--muted);text-decoration:none}
+.topbar nav a:hover{color:var(--text)}
+.pill{background:var(--sun);color:#1B1400;font-weight:600;text-decoration:none;padding:9px 16px;border-radius:999px;font-size:14px;white-space:nowrap}
+.cta.alt{background:transparent;color:var(--text);border:1px solid var(--line);margin-left:12px}
+@media (max-width:820px){ .topbar nav{display:none} }
+
+/* ---------- mission control ---------- */
+.mc{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:40px;margin-top:40px;align-items:start}
+.panel{background:linear-gradient(160deg,#16255A,#0C1740);border:1px solid var(--line);border-radius:22px;padding:18px}
+.panel svg{width:100%;height:auto;display:block}
+.parts{display:flex;flex-direction:column;gap:0;margin-top:8px}
+.parts div{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.parts b{font-weight:600}
+.parts span{color:var(--muted)}
+.how-use{margin-top:24px;color:var(--muted);font-size:15px}
+.how-use b{color:var(--text)}
+.v1{margin-top:56px}
+.v1 h3{margin-bottom:6px}
+
+/* ---------- colab data ---------- */
+.tabs{display:flex;gap:6px;margin-top:36px;flex-wrap:wrap}
+.tabs button{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font:500 15px "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--orbit);color:var(--deep);border-color:var(--orbit)}
+.tabpanel{margin-top:20px;background:var(--deep);border:1px solid var(--line);border-radius:18px;padding:20px;overflow-x:auto}
+.tabpanel .bar-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.tabpanel .bar-row p{color:var(--muted);font-size:14px;max-width:70ch}
+.copy{background:transparent;color:var(--orbit);border:1px solid var(--orbit);border-radius:10px;padding:7px 12px;font:500 14px "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}
+.nb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.nb div{border:1px solid var(--line);border-radius:12px;padding:14px}
+.nb b{display:block;margin-bottom:4px}
+.nb span{color:var(--muted);font-size:14px}
+@media (max-width:900px){ .mc{grid-template-columns:minmax(0,1fr)} .nb{grid-template-columns:1fr 1fr} }
+@media (max-width:560px){ .parts div{grid-template-columns:1fr;gap:2px} .nb{grid-template-columns:1fr} }
+
+/* ===== v2: star-chart look ===== */
+body{font:17px/1.65 "Barlow",system-ui,sans-serif}
+h1,h2{font-family:"Newsreader",Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.015em}
+h3{font-family:"Barlow",sans-serif;font-weight:600;font-size:19px;letter-spacing:0}
+h2{font-size:clamp(36px,5vw,60px);line-height:1.02;max-width:18ch}
+.big,.log b,.readout b,.step:before{font-family:"Newsreader",Georgia,serif;font-style:italic;font-weight:500}
+section{padding:110px 0}
+.lede{font-size:19px}
+
+.topbar{background:rgba(6,17,40,.92);backdrop-filter:none}
+.topbar .brand{font-family:"Newsreader",serif;font-style:italic;font-weight:500;font-size:22px}
+.topbar nav{gap:22px}
+.pill{background:none;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:7px 12px}
+.pill:hover{border-color:var(--orbit)}
+
+.hero{min-height:100vh;background:var(--sky)}
+.hero h1{font-size:clamp(48px,8.4vw,120px);line-height:.95;font-weight:400;max-width:12ch}
+.hero p.sub{font-size:20px}
+.log{border-radius:6px;background:rgba(4,11,30,.8);backdrop-filter:none}
+.log b{font-size:30px}
+.cta{border-radius:4px;background:var(--text);color:var(--deep)}
+.cta:hover{background:#fff}
+.cta.alt{border-radius:4px}
+.scrollhint{margin-top:44px;color:var(--muted);font-size:14px;display:flex;align-items:center;gap:10px}
+.scrollhint:before{content:"";width:1px;height:34px;background:linear-gradient(var(--muted),transparent)}
+
+.controls,.viewer,.chart,.tabpanel,.panel{border-radius:6px}
+.panel{background:var(--deep)}
+.btn,.seg,.copy{border-radius:4px}
+.btn.go{background:var(--text);color:var(--deep)}
+.seg button[aria-pressed=true]{background:var(--text);color:var(--deep)}
+.ctl label output{color:var(--text)}
+input[type=range]{accent-color:var(--orbit)}
+.match{border-radius:4px}
+.tabs button{border-radius:4px}
+.tabs button[aria-selected=true]{background:var(--text);border-color:var(--text);color:var(--deep)}
+.big{font-size:clamp(72px,9vw,120px);font-weight:400}
+
+/* scroll story */
+.story{padding:0;border-top:1px solid var(--line)}
+.story .wrap{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:56px}
+.chapters{padding:12vh 0 30vh}
+.chapter{min-height:78vh;display:flex;flex-direction:column;justify-content:center;opacity:.35;transition:opacity .4s}
+.chapter.on{opacity:1}
+.chapter small{color:var(--muted);font-size:14px}
+.chapter h2{font-size:clamp(56px,7vw,92px);margin-top:6px}
+.chapter p{color:#C7D2EA;font-size:19px;max-width:36ch;margin-top:14px}
+.stage{position:sticky;top:60px;height:calc(100vh - 60px);display:flex;flex-direction:column;justify-content:center}
+#storyCanvas{width:100%;aspect-ratio:1/1;max-height:78vh;background:var(--deep);border:1px solid var(--line);border-radius:6px}
+.stage .cap{color:var(--muted);font-size:14px;margin-top:10px;min-height:22px}
+@media (max-width:900px){
+  .story .wrap{grid-template-columns:minmax(0,1fr);gap:0}
+  .stage{top:60px;height:auto;padding:16px 0;background:var(--sky);z-index:5;order:-1}
+  #storyCanvas{max-height:46vh;aspect-ratio:4/3}
+  .chapters{padding:4vh 0 10vh}
+  .chapter{min-height:75vh;justify-content:flex-end;padding-bottom:6vh}
+  #storyCanvas{max-height:38vh}
+  .log div{flex:1 1 45%}
+  .log b{font-size:23px}
+}
+@media (prefers-reduced-motion:reduce){.chapter{transition:none}}
+
+/* sources */
+.refs{margin-top:36px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;padding:0;list-style:none}
+.refs li{padding:16px 0;border-bottom:1px solid var(--line);font-size:16px}
+.refs li span{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+@media (max-width:700px){.refs{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="#top">AsteroidShield</a>
+  <nav aria-label="Sections"><a href="#story">The story</a><a href="#lab">Try it</a><a href="#speed">Speed</a><a href="#deflect">Results</a><a href="#ai">AI</a><a href="#console">Hardware</a><a href="#data">Data</a><a href="#sources">Sources</a></nav>
+  <a class="pill" href="https://wokwi.com/projects/481682471144393729" target="_blank" rel="noopener">Wokwi circuit</a>
+</div></div>
+
+<header class="hero" id="top">
+  <canvas id="heroCanvas" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h1>One asteroid. Thousands of maybes.</h1>
+    <p class="sub">Telescopes never pin down an asteroid exactly. So we fly every possible version of it at once, on CPU cores and a GPU, and look for the push that makes them all miss Earth.</p>
+    <div class="log" role="list">
+      <div role="listitem"><b>27&times;</b><span>faster on the GPU than one CPU core</span></div>
+      <div role="listitem"><b>1,000,000</b><span>clones simulated in under 3 minutes</span></div>
+      <div role="listitem"><b>48.9% to 0.9%</b><span>impact chance after the best push</span></div>
+      <div role="listitem"><b>0 of 20,000</b><span>results differ between CPU and GPU</span></div>
+    </div>
+    <a class="cta" href="#lab">Try it yourself</a><a class="cta alt" href="https://wokwi.com/projects/481682471144393729" target="_blank" rel="noopener">Open the Wokwi circuit</a>
+    <p class="scrollhint">Scroll to follow the asteroid</p>
+</div>
+</header>
+
+<main>
+<section class="story" id="story">
+  <div class="wrap">
+    <div class="chapters">
+      <div class="chapter" data-step="0"><small>Step 1 of 4</small><h2>Spot.</h2><p>A telescope finds an asteroid. Our best guess of its path runs straight into Earth, one year from now.</p></div>
+      <div class="chapter" data-step="1"><small>Step 2 of 4</small><h2>Spread.</h2><p>That guess is fuzzy. We make thousands of clones, each starting a tiny bit differently. About half of them hit.</p></div>
+      <div class="chapter" data-step="2"><small>Step 3 of 4</small><h2>Push.</h2><p>Every clone gets the same 20 m/s nudge, 180 days early. Each one is its own job, so CPU cores and GPU threads fly them all at the same time.</p></div>
+      <div class="chapter" data-step="3"><small>Step 4 of 4</small><h2>Miss.</h2><p>The cloud slides past. Only 0.9% of the clones still hit, down from 48.9%. The GPU checked a million clones in under three minutes.</p></div>
+    </div>
+    <div class="stage"><canvas id="storyCanvas" width="900" height="900" aria-label="Close-up of Earth with asteroid clone paths passing by"></canvas><p class="cap" id="storyCap"></p></div>
+  </div>
+</section>
+
+<section id="lab">
+  <div class="wrap">
+    <h2>Push it yourself.</h2>
+    <p class="lede">This runs our real simulator in your browser: the same physics as the project, split across parallel workers like our OpenMP version. Each line is one clone passing Earth. Red lines hit.</p>
+    <div class="lab">
+      <div class="controls">
+        <div class="ctl"><label for="dv">Push size <output id="dvOut">20 m/s</output></label>
+          <input id="dv" type="range" min="0" max="25" step="0.5" value="20"><small>0 means no deflection</small></div>
+        <div class="ctl"><label for="lead">Days before impact <output id="leadOut">180 days</output></label>
+          <input id="lead" type="range" min="20" max="330" step="10" value="180"></div>
+        <div class="ctl"><label for="n">Clones <output id="nOut">800</output></label>
+          <input id="n" type="range" min="200" max="3000" step="100" value="800"></div>
+        <div class="ctl"><label>Parallel workers</label>
+          <div class="seg" id="workers" role="group" aria-label="Parallel workers"></div>
+          <small id="cores"></small></div>
+        <button class="btn go" id="run">Run simulation</button>
+        <button class="btn ghost" id="raceBtn">Race: 1 worker vs all workers</button>
+      </div>
+      <div>
+        <div class="viewer">
+          <div class="legend"><span><i style="background:var(--ember)"></i>hits Earth</span><span><i style="background:#8FA3D8"></i>misses</span><span><i style="background:rgba(255,106,61,.35)"></i>without your push</span></div>
+          <canvas id="labCanvas" width="1280" height="800" aria-label="Clone paths passing Earth"></canvas>
+          <div class="readout" aria-live="polite">
+            <div><b id="rProb">&ndash;</b><span>impact probability</span></div>
+            <div><b id="rHits">&ndash;</b><span>clones that hit</span></div>
+            <div><b id="rTime">&ndash;</b><span>run time</span></div>
+            <div><b id="rRate">&ndash;</b><span>trajectories per second</span></div>
+          </div>
+        </div>
+        <div class="race" id="raceBox" hidden>
+          <span id="raceText"></span>
+          <div class="bars" id="raceBars"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>Same physics, three speeds.</h2>
+    <div class="steps">
+      <div class="step"><h3>Make clones</h3><p>We can't know the asteroid's exact start, so we create thousands of random versions around the best guess.</p></div>
+      <div class="step"><h3>Choose a push</h3><p>Ten strategies: no push, or 5, 10 or 20 m/s, given 60, 180 or 300 days before impact.</p></div>
+      <div class="step"><h3>Fly each clone</h3><p>Sun's gravity, RK4 steps of 0.05 days, for 400 days. A hit means passing within 150,000 km of Earth.</p></div>
+      <div class="step"><h3>Count and rank</h3><p>Impact probability is hits divided by clones. An AI model ranks strategies we never ran.</p></div>
+    </div>
+    <div class="versions">
+      <div class="ver"><h3>Serial</h3><p>One CPU core flies the clones one after another. This is our baseline.</p><code>for (k = 0; k &lt; N*10; k++)
+  simulate(k);</code></div>
+      <div class="ver omp"><h3>OpenMP</h3><p>All CPU cores share the loop. Clones that hit early free their core for more work.</p><code>#pragma omp parallel for \
+        schedule(dynamic, 64)</code></div>
+      <div class="ver cuda"><h3>CUDA</h3><p>The GPU gives every clone and strategy its own thread, thousands at once.</p><code>simulate_kernel&lt;&lt;&lt;grid, 256&gt;&gt;&gt;(
+  clones, N, hit, mind);</code></div>
+    </div>
+  </div>
+</section>
+
+<section id="speed">
+  <div class="wrap">
+    <h2>Minutes on a CPU. Seconds on a GPU.</h2>
+    <div class="two">
+      <div class="chart"><svg id="speedSvg" viewBox="0 0 640 400" role="img" aria-label="Run time against number of clones for serial, OpenMP and CUDA, log scale"></svg>
+        <p class="note">Google Colab, Tesla T4 GPU and 2 CPU threads. Median of 3 runs, 10 strategies per clone.</p></div>
+      <div>
+        <div class="big">27&times;</div>
+        <p class="lede">CUDA against one CPU core, steady from 1,000 to 10,000 clones. OpenMP reached 1.3&times; because Colab's two threads share one physical core.</p>
+        <div class="kv">
+          <div><span>10,000 clones, serial</span><b>46.0 s</b></div>
+          <div><span>10,000 clones, OpenMP</span><b>36.2 s</b></div>
+          <div><span>10,000 clones, CUDA</span><b>1.7 s</b></div>
+          <div><span>1,000,000 clones, CUDA</span><b>164 s</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="deflect">
+  <div class="wrap">
+    <h2>Early beats strong.</h2>
+    <div class="two">
+      <div class="chart"><svg id="stratSvg" viewBox="0 0 640 380" role="img" aria-label="Impact probability for each of the 10 strategies, CPU and GPU"></svg>
+        <p class="note">Bars: CPU run, 2,000 clones. Dots: GPU run, 1,000,000 clones.</p></div>
+      <div>
+        <p class="lede" style="margin-top:0">A 20 m/s push 180 days early cuts the impact chance from 48.9% to 0.9%. The same push 60 days early changes nothing.</p>
+        <h3 style="margin-top:32px">Same answer on CPU and GPU</h3>
+        <table aria-label="Hits per strategy on CPU and GPU, 2,000 clones">
+          <thead><tr><th>Strategy</th><th>CPU hits</th><th>GPU hits</th></tr></thead>
+          <tbody id="matchBody"></tbody>
+        </table>
+        <span class="match">CPU and GPU match: True</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="ai">
+  <div class="wrap">
+    <h2>The AI fills in the gaps.</h2>
+    <p class="lede">A small neural network trained on our clones predicts the impact chance for any push. Tap a square to read it.</p>
+    <div class="two">
+      <div class="chart"><div class="heat" id="heat" role="grid" aria-label="Predicted impact probability by push size and days before impact"></div>
+        <p class="tip" id="tip">Lead time runs down the side, push size across the bottom.</p></div>
+      <div>
+        <h3>Tested on a push it never saw</h3>
+        <div class="kv">
+          <div><span>Strategy hidden from training</span><b>10 m/s, 180 days</b></div>
+          <div><span>Simulated impact chance</span><b>17.0%</b></div>
+          <div><span>AI prediction</span><b>24.6%</b></div>
+          <div><span>Accuracy per clone</span><b>78%</b></div>
+          <div><span>AUC</span><b>0.82</b></div>
+        </div>
+        <h3 style="margin-top:32px">What the model relies on</h3>
+        <div class="imp" id="imp"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="console">
+  <div class="wrap">
+    <h2>Hardware, in the browser.</h2>
+    <p class="lede">A full alert panel built in Wokwi. It replays our Colab results as an animated mission: the screen shows the clone cloud flying at Earth, the ring glows with the risk, and the buzzer sounds a siren or a victory tune.</p>
+    <div class="mc">
+      <div class="panel"><canvas id="mcCanvas" width="640" height="480" style="width:100%;height:auto;display:block;border-radius:12px;border:1px solid #2A3B73" aria-label="Live preview of the console screen cycling through all 10 strategies"></canvas>
+        <p class="note" style="margin:10px 0 14px">Live preview of the console screen, using our Colab results.</p><svg viewBox="0 0 560 400" role="img" aria-label="Illustration of the Mission Control console: colour screen showing the asteroid cloud near Earth, LED ring, 4-digit display, knob, slider, two buttons and a buzzer">
+  <rect x="20" y="20" width="300" height="220" rx="10" fill="#050B22" stroke="#2A3B73"/>
+  <g>
+    <circle cx="60" cy="110" r="12" fill="#FFD166"/>
+    <circle cx="60" cy="110" r="190" fill="none" stroke="#1E3A8A" stroke-dasharray="3 4"/>
+    <circle cx="250" cy="110" r="7" fill="#FF6A3D"/>
+    <text x="236" y="132" fill="#7FB8FF" font-size="9" font-family="IBM Plex Sans,sans-serif">EARTH</text>
+    <g fill="#FF6A3D"><circle cx="246" cy="106" r="2"/><circle cx="252" cy="113" r="2"/><circle cx="248" cy="114" r="2"/><circle cx="254" cy="107" r="2"/></g>
+    <g fill="#B8C4E6"><circle cx="280" cy="84" r="2"/><circle cx="288" cy="76" r="2"/><circle cx="272" cy="92" r="2"/><circle cx="226" cy="136" r="2"/><circle cx="218" cy="146" r="2"/><circle cx="296" cy="70" r="2"/><circle cx="210" cy="152" r="2"/></g>
+    <text x="30" y="40" fill="#FFB199" font-size="10" font-family="IBM Plex Sans,sans-serif">NO PUSH</text>
+  </g>
+  <rect x="20" y="190" width="300" height="50" fill="#10204A"/>
+  <text x="32" y="223" fill="#FF6A3D" font-size="24" font-weight="700" font-family="IBM Plex Sans,sans-serif">48.9%</text>
+  <text x="150" y="222" fill="#FF6A3D" font-size="16" font-weight="700" font-family="IBM Plex Sans,sans-serif">RED</text>
+  <text x="210" y="222" fill="#7FB8FF" font-size="10" font-family="IBM Plex Sans,sans-serif">AUTO 1/10</text>
+  <g transform="translate(440 110)">
+    <circle r="62" fill="#0A1330" stroke="#2A3B73"/>
+    <g id="ringLeds"></g>
+    <text y="5" text-anchor="middle" fill="#9AAAD0" font-size="11" font-family="IBM Plex Sans,sans-serif">risk ring</text>
+  </g>
+  <rect x="360" y="200" width="160" height="50" rx="6" fill="#1A1A1A" stroke="#333"/>
+  <text x="440" y="236" text-anchor="middle" fill="#FF3B3B" font-size="32" font-family="monospace" letter-spacing="6">180</text>
+  <text x="440" y="266" text-anchor="middle" fill="#9AAAD0" font-size="11" font-family="IBM Plex Sans,sans-serif">days early</text>
+  <g transform="translate(70 315)"><rect x="-38" y="-38" width="76" height="76" rx="8" fill="#1D4ED8"/><circle r="26" fill="#D9DEE8"/><line x1="0" y1="0" x2="14" y2="-18" stroke="#333" stroke-width="3"/></g>
+  <text x="70" y="378" text-anchor="middle" fill="#9AAAD0" font-size="11" font-family="IBM Plex Sans,sans-serif">push size</text>
+  <g transform="translate(140 300)"><rect width="130" height="26" rx="6" fill="#1D4ED8"/><rect x="10" y="10" width="110" height="6" rx="3" fill="#0A1330"/><rect x="70" y="2" width="16" height="22" rx="3" fill="#D9DEE8"/></g>
+  <text x="205" y="348" text-anchor="middle" fill="#9AAAD0" font-size="11" font-family="IBM Plex Sans,sans-serif">days before impact</text>
+  <g transform="translate(320 315)"><rect x="-22" y="-22" width="44" height="44" rx="6" fill="#222"/><circle r="15" fill="#22C55E"/></g>
+  <text x="320" y="362" text-anchor="middle" fill="#9AAAD0" font-size="11" font-family="IBM Plex Sans,sans-serif">LAUNCH</text>
+  <g transform="translate(400 315)"><rect x="-22" y="-22" width="44" height="44" rx="6" fill="#222"/><circle r="15" fill="#3B82F6"/></g>
+  <text x="400" y="362" text-anchor="middle" fill="#9AAAD0" font-size="11" font-family="IBM Plex Sans,sans-serif">AUTO / MANUAL</text>
+  <g transform="translate(490 315)"><circle r="26" fill="#111"/><circle r="6" fill="#444"/></g>
+  <text x="490" y="362" text-anchor="middle" fill="#9AAAD0" font-size="11" font-family="IBM Plex Sans,sans-serif">buzzer</text>
+</svg>
+        <p class="note">The panel&rsquo;s parts. Open it in Wokwi and press Play to run the real thing.</p></div>
+      <div>
+        <div class="parts">
+          <div><b>ESP32</b><span>The microcontroller that runs everything.</span></div>
+          <div><b>Colour TFT screen</b><span>Animates the clone cloud: red dots hit Earth, grey dots miss.</span></div>
+          <div><b>16-LED ring</b><span>Risk gauge. More lit LEDs means more danger, red, yellow or green.</span></div>
+          <div><b>4-digit display</b><span>Shows the lead time: 60, 180 or 300 days.</span></div>
+          <div><b>Knob and slider</b><span>Pick the push size and how early to push.</span></div>
+          <div><b>Green and blue buttons</b><span>LAUNCH the push, and switch between AUTO and MANUAL.</span></div>
+          <div><b>Buzzer</b><span>Startup jingle, launch whoosh, impact boom, siren on red, victory tune on green.</span></div>
+        </div>
+        <p class="how-use"><b>How to use it:</b> press Play. AUTO mode plays all 10 strategies with animations, then shows the best one. Press the blue button for MANUAL, set the knob and slider, then press LAUNCH. Click the page once so the browser allows sound.</p>
+        <a class="cta" href="https://wokwi.com/projects/481682471144393729" target="_blank" rel="noopener">Open Mission Control in Wokwi</a>
+      </div>
+    </div>
+    <div class="v1">
+      <h3>First version: the simple console</h3>
+      <p class="lede" style="margin-top:6px">Our first build used a small screen and three lights. It shows the same results.</p>
+      <div class="shots">
+        <figure><img src="img/console_red.png" alt="First console showing RED and 48.9 percent with no deflection"><figcaption>No push: 48.9%, red</figcaption></figure>
+        <figure><img src="img/console_green.png" alt="First console showing GREEN and 0.9 percent after a 20 m/s push 180 days early"><figcaption>After LAUNCH: 20 m/s, 180 days, 0.9%, green</figcaption></figure>
+      </div>
+      <a class="cta alt" style="margin-left:0" href="https://wokwi.com/projects/481412218107806721" target="_blank" rel="noopener">Open the simple console</a>
+    </div>
+  </div>
+</section>
+
+<section id="data">
+  <div class="wrap">
+    <h2>Every number, straight from Colab.</h2>
+    <p class="lede">Every number on this site comes from one run of our Colab notebook on a Tesla T4 GPU. Here is the raw data, ready to copy into the report.</p>
+    <div class="tabs" role="tablist" aria-label="Colab data tables">
+      <button role="tab" aria-selected="true" data-tab="tTimes">Timing runs</button>
+      <button role="tab" aria-selected="false" data-tab="tStrat">Strategy results</button>
+      <button role="tab" aria-selected="false" data-tab="tAI">AI ranking</button>
+      <button role="tab" aria-selected="false" data-tab="tNb">Notebook parts</button>
+    </div>
+    <div class="tabpanel" id="tTimes" role="tabpanel"></div>
+    <div class="tabpanel" id="tStrat" role="tabpanel" hidden></div>
+    <div class="tabpanel" id="tAI" role="tabpanel" hidden></div>
+    <div class="tabpanel" id="tNb" role="tabpanel" hidden>
+      <div class="nb">
+        <div><b>Parts 0&ndash;1</b><span>Check the GPU, write physics.h and the serial + OpenMP code.</span></div>
+        <div><b>Parts 2&ndash;3</b><span>Write the CUDA code, build both, and check CPU = GPU for every strategy.</span></div>
+        <div><b>Part 4</b><span>Time serial, OpenMP and CUDA from 1,000 to 1,000,000 clones.</span></div>
+        <div><b>Parts 5&ndash;7</b><span>Draw the graphs, train the AI ranking, and download results.zip.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sources">
+  <div class="wrap">
+    <h2>What we built on.</h2>
+    <p class="lede">The model is simplified on purpose, but the method follows real planetary-defence work.</p>
+    <ul class="refs">
+      <li>NASA DART mission, 2022<span>The first real test of pushing an asteroid by hitting it.</span></li>
+      <li>Daly et al., Nature 616, 2023<span>Successful kinetic impact into an asteroid for planetary defense.</span></li>
+      <li>Milani et al., Icarus 173, 2005<span>Line of Variation searches for impactors, the clone idea behind our sampling.</span></li>
+      <li>OpenMP API Specification<span>The parallel-for loop and dynamic scheduling in our CPU version.</span></li>
+      <li>NVIDIA CUDA C++ Programming Guide<span>Threads, blocks and constant memory in our GPU version.</span></li>
+      <li>Pedregosa et al., JMLR 12, 2011<span>scikit-learn, used for the AI ranking model.</span></li>
+      <li>Google Colab, Tesla T4 GPU<span>Where every timing and result on this site was measured.</span></li>
+      <li>Wokwi ESP32 simulator<span>Where our hardware console runs.</span></li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer id="foot">
+  <div class="wrap">
+    <p><b>AsteroidShield</b>, a parallel programming project by Rishi S Shetty, Alisha Erum Ahmed and Anuradha H, Department of AI &amp; DS, Ramaiah Institute of Technology.</p>
+    <p style="margin-top:10px">Simplified model: 2D, Sun-only gravity, Earth on a circular orbit, and a scaled-up 150,000 km danger zone so a push shows its effect within one year.</p>
+  </div>
+</footer>
+
+<script type="text/plain" id="physSrc">
+// Same model as physics.h: 2D, Sun gravity, Earth on a circle, RK4, dt 0.05 d, 400 d.
+const GM = 2.959122082855911e-4, EW = 2 * Math.PI / 365.25, R_HIT = 0.001, DT = 0.05, T_END = 400;
+const MS = 86400 / 1.495978707e11, T_HIT = 365.25, SP = 2e-5, SV = 1e-7;
+function acc(x, y) { const r2 = x * x + y * y, r3 = r2 * Math.sqrt(r2); return [-GM * x / r3, -GM * y / r3]; }
+function rk4(s, dt) {
+  const [x, y, vx, vy] = s;
+  const [a1x, a1y] = acc(x, y);
+  const [a2x, a2y] = acc(x + .5 * dt * vx, y + .5 * dt * vy);
+  const v2x = vx + .5 * dt * a1x, v2y = vy + .5 * dt * a1y;
+  const [a3x, a3y] = acc(x + .5 * dt * v2x, y + .5 * dt * v2y);
+  const v3x = vx + .5 * dt * a2x, v3y = vy + .5 * dt * a2y;
+  const [a4x, a4y] = acc(x + dt * v3x, y + dt * v3y);
+  const v4x = vx + dt * a3x, v4y = vy + dt * a3y;
+  s[0] = x + dt / 6 * (vx + 2 * v2x + 2 * v3x + v4x);
+  s[1] = y + dt / 6 * (vy + 2 * v2y + 2 * v3y + v4y);
+  s[2] = vx + dt / 6 * (a1x + 2 * a2x + 2 * a3x + a4x);
+  s[3] = vy + dt / 6 * (a1y + 2 * a2y + 2 * a3y + a4y);
+}
+function nominal() {
+  const ex = Math.cos(EW * T_HIT), ey = Math.sin(EW * T_HIT);
+  const s = [ex, ey, -EW * ey - 0.0040, EW * ex - 0.0045];
+  const n = Math.round(T_HIT / DT);
+  for (let i = 0; i < n; i++) rk4(s, -DT);
+  return s;
+}
+// returns [hit, minDist]; if path array given, pushes x,y every `every` steps
+function simulate(s0, dv, tPush, path, every) {
+  const s = s0.slice(); let pushed = dv === 0, md = 1e9;
+  const steps = Math.floor(T_END / DT);
+  for (let i = 0; i < steps; i++) {
+    const t = i * DT;
+    if (!pushed && t >= tPush) { const v = Math.hypot(s[2], s[3]), d = dv * MS; s[2] += d * s[2] / v; s[3] += d * s[3] / v; pushed = true; }
+    rk4(s, DT);
+    if (path && i % every === 0) path.push(s[0], s[1]);
+    const ex = Math.cos(EW * (t + DT)), ey = Math.sin(EW * (t + DT));
+    const d = Math.hypot(s[0] - ex, s[1] - ey);
+    if (d < md) md = d;
+    if (d < R_HIT) { if (path) path.push(s[0], s[1]); return [1, md]; }
+  }
+  return [0, md];
+}
+// seeded normal random numbers (mulberry32 + Box-Muller)
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function clones(n, seed) {
+  const r = rng(seed), nom = nominal(), out = [];
+  const g = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+  for (let i = 0; i < n; i++) out.push([nom[0] + SP * g(), nom[1] + SP * g(), nom[2] + SV * g(), nom[3] + SV * g()]);
+  return out;
+}
+</script>
+<script>
+const DATA = {"grid": {"17.5|120": 0.0, "20.0|120": 0.0, "20.0|150": 0.001, "15.0|120": 0.006, "17.5|150": 0.006, "20.0|180": 0.008, "20.0|210": 0.008, "20.0|240": 0.008, "20.0|270": 0.009, "20.0|300": 0.009, "20.0|330": 0.01, "17.5|180": 0.019, "17.5|210": 0.023, "17.5|240": 0.025, "17.5|270": 0.028, "17.5|300": 0.03, "17.5|330": 0.032, "15.0|150": 0.033, "15.0|180": 0.056, "15.0|210": 0.062, "15.0|240": 0.066, "15.0|270": 0.069, "15.0|300": 0.072, "15.0|330": 0.073, "12.5|150": 0.088, "12.5|120": 0.098, "12.5|180": 0.107, "12.5|210": 0.114, "12.5|240": 0.122, "12.5|270": 0.128, "12.5|300": 0.133, "12.5|330": 0.136, "10.0|150": 0.145, "20.0|90": 0.172, "10.0|180": 0.173, "10.0|210": 0.18, "10.0|240": 0.196, "10.0|330": 0.211, "10.0|270": 0.212, "10.0|300": 0.212, "7.5|150": 0.266, "10.0|120": 0.273, "7.5|180": 0.292, "7.5|210": 0.3, "7.5|330": 0.302, "7.5|240": 0.303, "7.5|300": 0.304, "7.5|270": 0.305, "17.5|90": 0.346, "5.0|180": 0.382, "5.0|150": 0.387, "5.0|210": 0.391, "5.0|240": 0.396, "7.5|120": 0.398, "5.0|270": 0.4, "15.0|90": 0.402, "2.5|150": 0.409, "5.0|300": 0.411, "2.5|180": 0.416, "0.0|120": 0.417, "2.5|120": 0.419, "5.0|330": 0.421, "2.5|210": 0.426, "12.5|90": 0.428, "0.0|150": 0.433, "10.0|90": 0.434, "5.0|120": 0.439, "2.5|240": 0.441, "7.5|90": 0.445, "0.0|180": 0.45, "0.0|90": 0.459, "2.5|270": 0.459, "5.0|90": 0.461, "0.0|60": 0.465, "2.5|90": 0.468, "0.0|30": 0.47, "2.5|60": 0.473, "2.5|300": 0.474, "10.0|60": 0.481, "2.5|330": 0.482, "17.5|60": 0.483, "20.0|60": 0.483, "12.5|60": 0.485, "15.0|60": 0.486, "0.0|210": 0.488, "7.5|60": 0.488, "2.5|30": 0.489, "5.0|60": 0.493, "5.0|30": 0.506, "17.5|30": 0.509, "7.5|30": 0.51, "10.0|30": 0.51, "20.0|30": 0.512, "12.5|30": 0.514, "15.0|30": 0.515, "0.0|240": 0.516, "0.0|270": 0.536, "0.0|300": 0.551, "0.0|330": 0.559}, "strat": [{"dv": 0.0, "lead": 0, "cpu": 0.489, "gpu": 0.4885, "hits": 978}, {"dv": 5.0, "lead": 60, "cpu": 0.4935, "gpu": 0.4892, "hits": 987}, {"dv": 10.0, "lead": 60, "cpu": 0.487, "gpu": 0.4865, "hits": 974}, {"dv": 20.0, "lead": 60, "cpu": 0.49, "gpu": 0.4789, "hits": 980}, {"dv": 5.0, "lead": 180, "cpu": 0.373, "gpu": 0.3785, "hits": 746}, {"dv": 10.0, "lead": 180, "cpu": 0.1695, "gpu": 0.1733, "hits": 339}, {"dv": 20.0, "lead": 180, "cpu": 0.009, "gpu": 0.0072, "hits": 18}, {"dv": 5.0, "lead": 300, "cpu": 0.396, "gpu": 0.3956, "hits": 792}, {"dv": 10.0, "lead": 300, "cpu": 0.2025, "gpu": 0.2046, "hits": 405}, {"dv": 20.0, "lead": 300, "cpu": 0.0125, "gpu": 0.0145, "hits": 25}]};
+const PHYS = document.getElementById("physSrc").textContent;
+new Function(PHYS + "; window.P = {simulate, clones, rk4, nominal, T_HIT, EW, DT, T_END, R_HIT, MS};")();
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const $ = id => document.getElementById(id);
+
+/* ================= HERO: orbit animation ================= */
+(function hero(){
+  const cv = $("heroCanvas"), ctx = cv.getContext("2d");
+  const s = P.nominal().slice(), path = [];
+  const steps = Math.floor(P.T_HIT / P.DT);
+  for (let i = 0; i < steps; i++) { P.rk4(s, P.DT); if (i % 20 === 0) path.push([s[0], s[1], (i + 1) * P.DT]); }
+  const stars = Array.from({length: 180}, () => [Math.random(), Math.random(), Math.random()]);
+  let k = 0, W, H;
+  function size(){ const r = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * r; cv.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0); }
+  addEventListener("resize", size); size();
+  function frame(){
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalAlpha = W < 700 ? 0.55 : 1;
+    for (const [x, y, b] of stars){ ctx.fillStyle = "rgba(200,215,255," + (0.2 + b * 0.6) + ")"; ctx.fillRect(x * W, y * H, 1.4, 1.4); }
+    const narrow = W < 700;
+    const scale = Math.min(W, H) * (narrow ? 0.3 : 0.36), cx = W * (narrow ? 0.5 : 0.68), cy = H * (narrow ? 0.3 : 0.42);
+    const X = x => cx + x * scale, Y = y => cy - y * scale;
+    ctx.strokeStyle = "rgba(127,184,255,.35)"; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(cx, cy, scale, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 28); g.addColorStop(0, "#FFE29A"); g.addColorStop(1, "rgba(255,209,102,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 28, 0, 7); ctx.fill();
+    const idx = Math.min(k, path.length - 1), t = path[idx][2];
+    const ex = Math.cos(P.EW * t), ey = Math.sin(P.EW * t);
+    ctx.fillStyle = "#4FA3FF"; ctx.beginPath(); ctx.arc(X(ex), Y(ey), 7, 0, 7); ctx.fill();
+    for (let j = Math.max(0, idx - 60); j < idx; j++){
+      const a = (j - (idx - 60)) / 60;
+      ctx.fillStyle = "rgba(255,106,61," + (a * 0.8) + ")";
+      ctx.beginPath(); ctx.arc(X(path[j][0]), Y(path[j][1]), 1 + a * 2.2, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = "#FFB199"; ctx.beginPath(); ctx.arc(X(path[idx][0]), Y(path[idx][1]), 4, 0, 7); ctx.fill();
+    if (k >= path.length - 1){
+      const r = (k - path.length + 1) * 2.2;
+      ctx.strokeStyle = "rgba(255,106,61," + Math.max(0, 1 - r / 60) + ")"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(X(ex), Y(ey), 8 + r, 0, 7); ctx.stroke(); ctx.lineWidth = 1;
+    }
+    k++; if (k > path.length + 40) k = 0;
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  if (reduce) k = path.length - 1;
+  frame();
+})();
+
+/* ================= LAB: parallel simulation ================= */
+const workerSrc = PHYS + `
+onmessage = e => {
+  const {cl, dv, tPush} = e.data; let hits = 0;
+  for (const c of cl) hits += simulate(c, dv, tPush)[0];
+  postMessage(hits);
+};`;
+let workerURL = null, workersOK = true;
+try { workerURL = URL.createObjectURL(new Blob([workerSrc], {type: "text/javascript"})); } catch (e) { workersOK = false; }
+const cores = navigator.hardwareConcurrency || 4;
+const choices = [1, 2, 4, 8].filter(n => n <= Math.max(2, cores));
+let nWorkers = Math.min(4, choices[choices.length - 1]);
+const pools = {};
+function pool(n){ if (!pools[n]) pools[n] = Array.from({length: n}, () => new Worker(workerURL)); return pools[n]; }
+const wseg = $("workers");
+choices.forEach(n => {
+  const b = document.createElement("button"); b.textContent = n; b.setAttribute("aria-pressed", n === nWorkers);
+  b.onclick = () => { nWorkers = n; [...wseg.children].forEach(x => x.setAttribute("aria-pressed", x === b)); };
+  wseg.appendChild(b);
+});
+$("cores").textContent = "Your device reports " + cores + " CPU cores.";
+
+const dvI = $("dv"), leadI = $("lead"), nI = $("n");
+function syncLabels(){ $("dvOut").textContent = (+dvI.value) + " m/s"; $("leadOut").textContent = leadI.value + " days"; $("nOut").textContent = (+nI.value).toLocaleString(); }
+[dvI, leadI, nI].forEach(i => i.addEventListener("input", syncLabels)); syncLabels();
+
+function runSerialHere(cl, dv, tPush){ let h = 0; for (const c of cl) h += P.simulate(c, dv, tPush)[0]; return Promise.resolve(h); }
+function runParallel(cl, dv, tPush, n){
+  if (!workersOK) return runSerialHere(cl, dv, tPush);
+  let ws;
+  try { ws = pool(n); } catch (e) { workersOK = false; return runSerialHere(cl, dv, tPush); }
+  const chunk = Math.ceil(cl.length / n);
+  return Promise.all(ws.map((w, i) => new Promise(res => {
+    w.onmessage = e => res(e.data);
+    w.onerror = () => res(null);
+    w.postMessage({cl: cl.slice(i * chunk, (i + 1) * chunk), dv, tPush});
+  }))).then(parts => parts.includes(null) ? (workersOK = false, runSerialHere(cl, dv, tPush)) : parts.reduce((a, b) => a + b, 0));
+}
+
+// Earth-centred tracks for drawing (first 90 clones)
+function tracks(cl, dv, tPush){
+  const out = [], steps = Math.floor(P.T_END / P.DT);
+  for (const c of cl.slice(0, 90)){
+    const s = c.slice(); let pushed = dv === 0, hit = 0; const pts = [];
+    for (let i = 0; i < steps; i++){
+      const t = i * P.DT;
+      if (!pushed && t >= tPush){ const v = Math.hypot(s[2], s[3]), d = dv * P.MS; s[2] += d * s[2] / v; s[3] += d * s[3] / v; pushed = true; }
+      P.rk4(s, P.DT);
+      const ex = Math.cos(P.EW * (t + P.DT)), ey = Math.sin(P.EW * (t + P.DT));
+      const rx = s[0] - ex, ry = s[1] - ey;
+      if (Math.abs(rx) < 0.0065 && Math.abs(ry) < 0.0045) pts.push(rx, ry);
+      if (Math.hypot(rx, ry) < P.R_HIT){ hit = 1; break; }
+    }
+    out.push({pts, hit});
+  }
+  return out;
+}
+
+const lc = $("labCanvas"), lx = lc.getContext("2d");
+let baseline = null;
+function drawPaths(tr, faint){
+  for (const {pts, hit} of [...tr].sort((a, b) => a.hit - b.hit)){
+    lx.strokeStyle = faint ? (hit ? "rgba(255,106,61,.22)" : "rgba(143,163,216,.12)") : (hit ? "rgba(255,106,61,.95)" : "rgba(143,163,216,.6)");
+    lx.lineWidth = faint ? 1.2 : (hit ? 2.6 : 1.5);
+    lx.beginPath();
+    for (let i = 0; i < pts.length; i += 2){ const x = lc.width / 2 + pts[i] * lc.height / 0.008, y = lc.height / 2 - pts[i + 1] * lc.height / 0.008; i ? lx.lineTo(x, y) : lx.moveTo(x, y); }
+    lx.stroke();
+  }
+}
+function drawLab(tr){
+  const W = lc.width, H = lc.height, sc = H / 0.008, cx = W / 2, cy = H / 2;
+  lx.fillStyle = css("--deep"); lx.fillRect(0, 0, W, H);
+  lx.strokeStyle = "rgba(42,59,115,.6)"; lx.lineWidth = 1;
+  for (let g = -0.006; g <= 0.0061; g += 0.001){ lx.beginPath(); lx.moveTo(cx + g * sc, 0); lx.lineTo(cx + g * sc, H); lx.stroke(); }
+  for (let g = -0.004; g <= 0.0041; g += 0.001){ lx.beginPath(); lx.moveTo(0, cy + g * sc); lx.lineTo(W, cy + g * sc); lx.stroke(); }
+  lx.fillStyle = "rgba(255,106,61,.10)"; lx.strokeStyle = "rgba(255,106,61,.7)"; lx.setLineDash([6, 6]);
+  lx.beginPath(); lx.arc(cx, cy, P.R_HIT * sc, 0, 7); lx.fill(); lx.stroke(); lx.setLineDash([]);
+  if (tr && baseline && tr !== baseline) drawPaths(baseline, true);
+  if (tr) drawPaths(tr, false);
+  lx.fillStyle = "#4FA3FF"; lx.beginPath(); lx.arc(cx, cy, 14, 0, 7); lx.fill();
+  lx.font = "24px 'IBM Plex Sans', system-ui, sans-serif";
+  lx.fillStyle = "#C9D3EE"; lx.fillText("Earth", cx + 22, cy + 8);
+  lx.fillStyle = "rgba(255,140,100,.95)"; lx.fillText("danger zone, 150,000 km", cx - 125, cy - P.R_HIT * sc - 16);
+  if (!tr){ lx.fillStyle = "#9AAAD0"; lx.textAlign = "center"; lx.fillText("Choose a push and press Launch deflection", cx, H - 40); lx.textAlign = "left"; }
+}
+drawLab(null);
+
+let busy = false;
+function setBusy(b, label){ busy = b; $("run").disabled = $("raceBtn").disabled = b; $("run").textContent = label || "Launch deflection"; }
+async function launch(){
+  if (busy) return; setBusy(true, "Simulating…");
+  const dv = +dvI.value, tPush = P.T_HIT - +leadI.value, n = +nI.value;
+  const cl = P.clones(n, 42);
+  await new Promise(r => setTimeout(r, 30));
+  const t0 = performance.now(); const hits = await runParallel(cl, dv, tPush, nWorkers); const ms = performance.now() - t0;
+  const p = hits / n;
+  $("rProb").textContent = (100 * p).toFixed(1) + "%";
+  $("rProb").style.color = p > 0.10 ? css("--ember") : p >= 0.01 ? css("--sun") : css("--safe");
+  $("rHits").textContent = hits.toLocaleString() + " / " + n.toLocaleString();
+  $("rTime").textContent = (ms / 1000).toFixed(2) + " s";
+  $("rRate").textContent = Math.round(n / (ms / 1000)).toLocaleString();
+  if (!baseline) baseline = tracks(P.clones(90, 42), 0, 0);
+  drawLab(dv === 0 ? baseline : tracks(cl, dv, tPush));
+  setBusy(false);
+}
+$("run").onclick = launch;
+setTimeout(launch, 600);   // show a first result straight away
+
+$("raceBtn").onclick = async () => {
+  if (busy) return; setBusy(true);
+  const dv = +dvI.value, tPush = P.T_HIT - +leadI.value, n = +nI.value, cl = P.clones(n, 42);
+  const bars = $("raceBars"); $("raceBox").hidden = false; $("raceText").textContent = "Racing " + n.toLocaleString() + " clones…"; bars.innerHTML = "";
+  await new Promise(r => setTimeout(r, 30));
+  const counts = [...new Set([1, choices[choices.length - 1]])], times = {};
+  for (const w of counts){ const t0 = performance.now(); await runParallel(cl, dv, tPush, w); times[w] = performance.now() - t0; }
+  const max = Math.max(...Object.values(times));
+  counts.forEach(w => {
+    const row = document.createElement("div"); row.className = "bar";
+    row.innerHTML = "<span>" + w + (w > 1 ? " workers" : " worker") + "</span><div class=\"track\"><div class=\"fill\"></div></div><b>" + (times[w] / 1000).toFixed(2) + " s</b>";
+    bars.appendChild(row); requestAnimationFrame(() => requestAnimationFrame(() => row.querySelector(".fill").style.width = (100 * times[w] / max) + "%"));
+  });
+  const w2 = counts[counts.length - 1];
+  $("raceText").textContent = !workersOK ? "This browser blocked parallel workers, so both runs used one thread."
+    : counts.length > 1 ? w2 + " workers were " + (times[1] / times[w2]).toFixed(1) + "× faster than 1 on your device. Same idea as OpenMP: independent clones split across cores."
+    : "Your device has one core, so there is nothing to split.";
+  setBusy(false);
+};
+
+/* ================= SPEED CHART ================= */
+(function speed(){
+  const T = {serial: [[1e3, 4.428], [5e3, 23.502], [1e4, 46.007]], openmp: [[1e3, 3.285], [5e3, 18.176], [1e4, 36.235]], cuda: [[1e3, .168], [5e3, .838], [1e4, 1.674], [1e5, 16.413], [1e6, 163.649]]};
+  const col = {serial: css("--ember"), openmp: css("--orbit"), cuda: css("--safe")};
+  const names = {serial: "Serial, 1 core", openmp: "OpenMP, 2 threads", cuda: "CUDA, Tesla T4"};
+  const L = 64, R = 620, Tp = 20, B = 340, lx0 = 3, lx1 = 6, ly0 = -1, ly1 = 3;
+  const X = n => L + (Math.log10(n) - lx0) / (lx1 - lx0) * (R - L), Y = s => B - (Math.log10(s) - ly0) / (ly1 - ly0) * (B - Tp);
+  let h = "";
+  for (let e = lx0; e <= lx1; e++) h += '<line x1="' + X(10 ** e) + '" y1="' + Tp + '" x2="' + X(10 ** e) + '" y2="' + B + '" stroke="#2A3B73"/><text x="' + X(10 ** e) + '" y="' + (B + 22) + '" fill="#9AAAD0" font-size="13" text-anchor="middle">' + (10 ** e).toLocaleString() + '</text>';
+  [[.1, "0.1 s"], [1, "1 s"], [10, "10 s"], [100, "100 s"], [1000, "1000 s"]].forEach(([v, t]) => h += '<line x1="' + L + '" y1="' + Y(v) + '" x2="' + R + '" y2="' + Y(v) + '" stroke="#2A3B73"/><text x="' + (L - 8) + '" y="' + (Y(v) + 4) + '" fill="#9AAAD0" font-size="13" text-anchor="end">' + t + '</text>');
+  h += '<text x="' + ((L + R) / 2) + '" y="' + (B + 46) + '" fill="#9AAAD0" font-size="13" text-anchor="middle">clones (each tested with 10 strategies)</text>';
+  for (const k in T){
+    h += '<polyline fill="none" stroke="' + col[k] + '" stroke-width="3" points="' + T[k].map(([n, s]) => X(n) + "," + Y(s)).join(" ") + '"/>';
+    T[k].forEach(([n, s]) => h += '<circle cx="' + X(n) + '" cy="' + Y(s) + '" r="5" fill="' + col[k] + '"><title>' + names[k] + ": " + n.toLocaleString() + " clones, " + s + ' s</title></circle>');
+  }
+  h += '<text x="' + (X(1e4) + 10) + '" y="' + (Y(46) - 8) + '" fill="' + col.serial + '" font-size="14" font-weight="600">' + names.serial + '</text>';
+  h += '<text x="' + (X(1e4) + 10) + '" y="' + (Y(36) + 18) + '" fill="' + col.openmp + '" font-size="14" font-weight="600">' + names.openmp + '</text>';
+  h += '<text x="' + (X(1e6) - 10) + '" y="' + (Y(163) - 12) + '" fill="' + col.cuda + '" font-size="14" font-weight="600" text-anchor="end">' + names.cuda + '</text>';
+  $("speedSvg").innerHTML = h;
+})();
+
+/* ================= STRATEGY CHART + MATCH TABLE ================= */
+(function strat(){
+  const S = DATA.strat, L = 48, R = 628, Tp = 20, B = 300, bw = (R - L) / S.length;
+  const Y = p => B - p / 0.5 * (B - Tp);
+  let h = "";
+  [0, .1, .2, .3, .4, .5].forEach(v => h += '<line x1="' + L + '" y1="' + Y(v) + '" x2="' + R + '" y2="' + Y(v) + '" stroke="#2A3B73"/><text x="' + (L - 8) + '" y="' + (Y(v) + 4) + '" fill="#9AAAD0" font-size="12" text-anchor="end">' + Math.round(v * 100) + '%</text>');
+  S.forEach((s, i) => {
+    const x = L + i * bw + 6, w = bw - 12, c = s.cpu > .1 ? css("--ember") : s.cpu >= .01 ? css("--sun") : css("--safe");
+    const label = s.dv ? s.dv + " m/s, " + s.lead + " days" : "No push";
+    h += '<rect x="' + x + '" y="' + Y(s.cpu) + '" width="' + w + '" height="' + Math.max(2, B - Y(s.cpu)) + '" rx="4" fill="' + c + '" opacity=".88"><title>' + label + ": CPU " + (s.cpu * 100).toFixed(1) + "%, GPU " + (s.gpu * 100).toFixed(2) + '%</title></rect>';
+    h += '<circle cx="' + (x + w / 2) + '" cy="' + Y(s.gpu) + '" r="4.5" fill="#E8EDF8"/>';
+    h += '<text x="' + (x + w / 2) + '" y="' + (B + 18) + '" fill="#9AAAD0" font-size="12" text-anchor="middle">' + (s.dv ? s.dv : "none") + '</text>';
+    if (s.dv) h += '<text x="' + (x + w / 2) + '" y="' + (B + 34) + '" fill="#9AAAD0" font-size="12" text-anchor="middle">' + s.lead + 'd</text>';
+  });
+  h += '<text x="' + L + '" y="' + (B + 62) + '" fill="#9AAAD0" font-size="12">push in m/s, then days before impact</text>';
+  $("stratSvg").innerHTML = h;
+  $("matchBody").innerHTML = S.map(s => "<tr><td>" + (s.dv ? s.dv + " m/s, " + s.lead + " d" : "No push") + "</td><td>" + s.hits + '</td><td class="ok">' + s.hits + "</td></tr>").join("");
+})();
+
+/* ================= AI HEATMAP ================= */
+(function heat(){
+  const dvs = [0, 2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20], leads = [330, 300, 270, 240, 210, 180, 150, 120, 90, 60, 30];
+  const color = p => {
+    const t = Math.min(1, p / 0.5), a = [69, 214, 160], b = [255, 209, 102], c = [255, 106, 61];
+    const m = t < .3 ? a.map((v, i) => v + (b[i] - v) * t / .3) : b.map((v, i) => v + (c[i] - v) * (t - .3) / .7);
+    return "rgb(" + m.map(Math.round).join(",") + ")";
+  };
+  let h = "";
+  leads.forEach(L => {
+    h += '<div class="hl ylab">' + L + " d</div>";
+    dvs.forEach(d => {
+      const p = DATA.grid[d.toFixed(1) + "|" + L];
+      const txt = d + " m/s, " + L + " days early: the AI predicts " + (p == null ? "no data" : (p * 100).toFixed(1) + "%");
+      h += '<button class="c" style="background:' + (p == null ? "#2A3B73" : color(p)) + '" data-t="' + txt + '" aria-label="' + txt + '"></button>';
+    });
+  });
+  h += "<div></div>" + dvs.map(d => '<div class="hl">' + d + "</div>").join("");
+  const el = $("heat"); el.innerHTML = h;
+  const show = e => { if (e.target.dataset.t) $("tip").textContent = e.target.dataset.t; };
+  el.addEventListener("click", show); el.addEventListener("mouseover", show); el.addEventListener("focusin", show);
+  const imp = [["Start position x", .313], ["Start position y", .287], ["Days before impact", .251], ["Push size", .150], ["Start speed y", .027], ["Start speed x", .020]];
+  $("imp").innerHTML = imp.map(([n, v]) => '<div class="bar"><span>' + n + '</span><div class="track"><div class="fill" style="width:' + (v / .313 * 100) + '%"></div></div><b>' + v.toFixed(2) + "</b></div>").join("");
+})();
+
+/* ================= MISSION CONTROL PREVIEW (mirrors the ESP32 screen) ================= */
+(function mcPreview(){
+  const cv = $("mcCanvas"), c = cv.getContext("2d"), S = DATA.strat;
+  const W = 640, H = 480, k = 2;                         // ESP32 screen is 320x240, drawn at 2x
+  const SUN = [40*k, 85*k], EARTH = [250*k, 85*k], START = [305*k, 12*k], PERP = [0.787, 0.617];
+  const N = 48, off = Array.from({length:N}, (_, i) => { const r = Math.sin(i * 12.9898) * 43758.5453; return ((r - Math.floor(r)) * 2 - 1) * (i % 3 ? 0.6 : 1); }).sort((a, b) => Math.abs(a) - Math.abs(b));
+  const stars = Array.from({length:60}, () => [Math.random() * W, Math.random() * 340]);
+  let si = 0, f = 0;
+  const level = p => p > .1 ? ["RED", "#FF4B3A"] : p >= .01 ? ["YELLOW", "#FFD166"] : ["GREEN", "#45D6A0"];
+  function draw(){
+    const s = S[si], hits = Math.round(s.cpu * N), t = Math.min(1.6, f / 40 * 1.6);
+    c.fillStyle = "#000"; c.fillRect(0, 0, W, 340);
+    c.fillStyle = "#3A4466"; stars.forEach(([x, y]) => c.fillRect(x, y, 2, 2));
+    c.strokeStyle = "#1E2D80"; c.lineWidth = 2; c.beginPath(); c.arc(SUN[0], SUN[1], 210*k, 0, 7); c.stroke();
+    c.fillStyle = "#FFD166"; c.beginPath(); c.arc(SUN[0], SUN[1], 24, 0, 7); c.fill();
+    c.font = "18px monospace"; c.fillStyle = "#FF9F43"; c.fillText(s.dv ? "PUSH " + s.dv + " m/s, " + s.lead + " days early" : "NO PUSH", 12, 24);
+    for (let i = 0; i < N; i++){
+      const hit = i < hits, side = off[i] >= 0 ? 1 : -1, miss = hit ? 0 : side * (16 + (s.dv ? 10 : 0) + Math.abs(off[i]) * 40) * k;
+      const sx = START[0] + PERP[0] * off[i] * 90 - 40 * Math.abs(off[i]), sy = START[1] + PERP[1] * off[i] * 90;
+      const ex = EARTH[0] + PERP[0] * miss + (hit ? off[i] * 8 : 0), ey = EARTH[1] + PERP[1] * miss + (hit ? off[i] * 8 : 0), tt = hit && t > 1 ? 1 : t;
+      const x = sx + (ex - sx) * tt, y = sy + (ey - sy) * tt;
+      if (y < 336) { c.fillStyle = hit ? "#FF4B3A" : "#B8C0D8"; c.fillRect(x - 3, y - 3, 6, 6); }
+    }
+    c.fillStyle = hits && t >= 1 ? "#FF4B3A" : "#2F6BFF"; c.beginPath(); c.arc(EARTH[0], EARTH[1], 14, 0, 7); c.fill();
+    c.fillStyle = "#5FE1FF"; c.font = "16px monospace"; c.fillText("EARTH", EARTH[0] - 26, EARTH[1] + 36);
+    const [lv, col] = level(s.cpu);
+    c.fillStyle = "#101C2E"; c.fillRect(0, 340, W, 140); c.fillStyle = col; c.fillRect(0, 340, W, 3);
+    c.font = "bold 48px monospace"; c.fillText((s.cpu * 100).toFixed(1) + "%", 16, 400);
+    c.font = "bold 30px monospace"; c.fillText(lv, 380, 396);
+    c.fillStyle = "#E8EDF8"; c.font = "16px monospace"; c.fillText("Impact probability | " + (s.dv ? s.dv + " m/s, " + s.lead + " d" : "No deflection"), 16, 436);
+    c.fillStyle = "#5FE1FF"; c.fillText("AUTO " + (si + 1) + "/10  (blue = manual)", 16, 462);
+    f++; if (f > 90) { f = 0; si = (si + 1) % S.length; }
+    if (!reduce) requestAnimationFrame(draw);
+  }
+  if (reduce) { si = 6; f = 60; }
+  draw();
+})();
+
+/* ================= MISSION CONTROL ring illustration ================= */
+(function ring(){
+  let h = "";
+  for (let i = 0; i < 16; i++){ const a = -Math.PI / 2 + i * 2 * Math.PI / 16, on = i < 16;
+    h += '<circle cx="' + (48 * Math.cos(a)).toFixed(1) + '" cy="' + (48 * Math.sin(a)).toFixed(1) + '" r="6" fill="#FF3B3B" opacity="' + (on ? .95 : .15) + '"/>'; }
+  $("ringLeds").innerHTML = h;
+})();
+
+/* ================= COLAB DATA tabs ================= */
+(function data(){
+  const X = {"times": [["serial", "1000", "1", "5.2274"], ["openmp", "1000", "2", "3.2848"], ["serial", "1000", "1", "4.4275"], ["openmp", "1000", "2", "4.4778"], ["serial", "1000", "1", "4.2843"], ["openmp", "1000", "2", "3.2432"], ["serial", "5000", "1", "23.4580"], ["openmp", "5000", "2", "18.1762"], ["serial", "5000", "1", "24.1434"], ["openmp", "5000", "2", "19.4453"], ["serial", "5000", "1", "23.5016"], ["openmp", "5000", "2", "17.7811"], ["serial", "10000", "1", "46.1413"], ["openmp", "10000", "2", "34.8981"], ["serial", "10000", "1", "46.0068"], ["openmp", "10000", "2", "36.2349"], ["serial", "10000", "1", "45.3055"], ["openmp", "10000", "2", "36.5623"], ["cuda", "1000", "256", "0.2940"], ["cuda", "1000", "256", "0.1677"], ["cuda", "1000", "256", "0.1677"], ["cuda", "5000", "256", "0.8375"], ["cuda", "5000", "256", "0.8377"], ["cuda", "5000", "256", "0.8378"], ["cuda", "10000", "256", "1.6742"], ["cuda", "10000", "256", "1.6743"], ["cuda", "10000", "256", "1.6747"], ["cuda", "100000", "256", "16.4254"], ["cuda", "100000", "256", "16.4123"], ["cuda", "100000", "256", "16.4126"], ["cuda", "1000000", "256", "163.6490"]], "rank": [{"rank": "1", "dv_ms": "17.5", "lead_days": "120", "pred_impact_prob": "0.0"}, {"rank": "2", "dv_ms": "20.0", "lead_days": "120", "pred_impact_prob": "0.0"}, {"rank": "3", "dv_ms": "20.0", "lead_days": "150", "pred_impact_prob": "0.001"}, {"rank": "4", "dv_ms": "15.0", "lead_days": "120", "pred_impact_prob": "0.006"}, {"rank": "5", "dv_ms": "17.5", "lead_days": "150", "pred_impact_prob": "0.006"}, {"rank": "6", "dv_ms": "20.0", "lead_days": "180", "pred_impact_prob": "0.008"}, {"rank": "7", "dv_ms": "20.0", "lead_days": "210", "pred_impact_prob": "0.008"}, {"rank": "8", "dv_ms": "20.0", "lead_days": "240", "pred_impact_prob": "0.008"}, {"rank": "9", "dv_ms": "20.0", "lead_days": "270", "pred_impact_prob": "0.009"}, {"rank": "10", "dv_ms": "20.0", "lead_days": "300", "pred_impact_prob": "0.009"}]};
+  function table(cols, rows){ return "<table><thead><tr>" + cols.map(c => "<th>" + c + "</th>").join("") + "</tr></thead><tbody>" + rows.map(r => "<tr>" + r.map(v => "<td>" + v + "</td>").join("") + "</tr>").join("") + "</tbody></table>"; }
+  function panel(id, intro, cols, rows){
+    const csvText = [cols.join(","), ...rows.map(r => r.join(","))].join("\n");
+    $(id).innerHTML = '<div class="bar-row"><p>' + intro + '</p><button class="copy">Copy as CSV</button></div>' + table(cols, rows);
+    const b = $(id).querySelector(".copy");
+    b.onclick = async () => { try { await navigator.clipboard.writeText(csvText); b.textContent = "Copied"; } catch (e) { b.textContent = "Select the table to copy"; } setTimeout(() => b.textContent = "Copy as CSV", 1600); };
+  }
+  const label = v => v === "serial" ? "Serial" : v === "openmp" ? "OpenMP" : "CUDA";
+  panel("tTimes", "All " + X.times.length + " timing runs from Part 4. Each size ran 3 times (1,000,000 clones once); the charts use the median.",
+    ["Version", "Clones", "Threads or block size", "Seconds"],
+    X.times.map(r => [label(r[0]), (+r[1]).toLocaleString(), r[2], (+r[3]).toFixed(3)]));
+  panel("tStrat", "Impact probability per strategy. CPU: 2,000 clones (Part 3). GPU: 1,000,000 clones (Part 4).",
+    ["Push (m/s)", "Days early", "CPU hits / 2,000", "CPU impact", "GPU impact (1M clones)"],
+    DATA.strat.map(s => [s.dv || "none", s.lead || "-", s.hits, (s.cpu * 100).toFixed(2) + "%", (s.gpu * 100).toFixed(2) + "%"]));
+  panel("tAI", "Top 10 strategies ranked by the AI model (Part 6). These are predictions for pushes we did not simulate.",
+    ["Rank", "Push (m/s)", "Days early", "Predicted impact"],
+    X.rank.map(r => [r.rank, r.dv_ms, r.lead_days, (r.pred_impact_prob * 100).toFixed(1) + "%"]));
+  const tabs = document.querySelectorAll(".tabs button");
+  tabs.forEach(t => t.onclick = () => { tabs.forEach(x => { x.setAttribute("aria-selected", x === t); $(x.dataset.tab).hidden = x !== t; }); });
+})();
+</script>
+
+<script>
+/* ================= SCROLL STORY ================= */
+(function story(){
+  const cv = $("storyCanvas"), c = cv.getContext("2d"), cap = $("storyCap");
+  const N = 160, cl = P.clones(N, 7), WIN = 0.006;
+  const tracks = [[], []];
+  function fly(s0, dv){
+    const s = s0.slice(), pts = []; let pushed = dv === 0, hit = 0;
+    const tPush = P.T_HIT - 180, steps = Math.floor(P.T_END / P.DT);
+    for (let i = 0; i < steps; i++){
+      const t = i * P.DT;
+      if (!pushed && t >= tPush){ const v = Math.hypot(s[2], s[3]), d = dv * P.MS; s[2] += d * s[2] / v; s[3] += d * s[3] / v; pushed = true; }
+      P.rk4(s, P.DT);
+      const tt = t + P.DT, ex = Math.cos(P.EW * tt), ey = Math.sin(P.EW * tt);
+      const dx = s[0] - ex, dy = s[1] - ey;
+      if (Math.abs(dx) < WIN * 1.6 && Math.abs(dy) < WIN * 1.6){
+        const ca = Math.cos(-P.EW * tt), sa = Math.sin(-P.EW * tt);
+        pts.push(dx * ca - dy * sa, dx * sa + dy * ca);
+      }
+      if (Math.hypot(dx, dy) < P.R_HIT){ hit = 1; break; }
+      if (tt > P.T_HIT + 20) break;
+    }
+    return {pts, hit};
+  }
+  let step = -1, shown = 0, t0 = 0, ready = false;
+  const nom = P.nominal();
+  setTimeout(() => {
+    tracks[0].push(fly(nom, 0));
+    cl.forEach(s => { tracks[0].push(fly(s, 0)); tracks[1].push(fly(s, 20)); });
+    ready = true; draw();
+  }, 60);
+  const caps = ["Our best-guess path. Earth is the blue dot; the ring is the danger zone.",
+    "", "Applying 20 m/s at 180 days to every clone.", ""];
+  function path(pts, sc, cx, cy, upto){
+    c.beginPath();
+    const n = Math.min(pts.length, upto);
+    for (let i = 0; i < n; i += 2){ const x = cx + pts[i] * sc, y = cy - pts[i + 1] * sc; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.stroke();
+  }
+  function draw(now){
+    now = now || performance.now();
+    const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2, sc = W / (2 * WIN);
+    c.clearRect(0, 0, W, H);
+    c.strokeStyle = "rgba(109,179,255,.18)"; c.lineWidth = 1;
+    for (let g = -WIN; g <= WIN + 1e-9; g += WIN / 3){ c.beginPath(); c.moveTo(cx + g * sc, 0); c.lineTo(cx + g * sc, H); c.moveTo(0, cy + g * sc); c.lineTo(W, cy + g * sc); c.stroke(); }
+    c.setLineDash([8, 8]); c.strokeStyle = "rgba(255,93,71,.75)"; c.lineWidth = 2;
+    c.beginPath(); c.arc(cx, cy, P.R_HIT * sc, 0, 7); c.stroke(); c.setLineDash([]);
+    c.fillStyle = "#4F9BFF"; c.beginPath(); c.arc(cx, cy, 16, 0, 7); c.fill();
+    if (!ready){ cap.textContent = "Flying the clones..."; return; }
+    const k = reduce ? 1 : Math.min(1, (now - t0) / 1600), grow = k * 4000;
+    let hits = 0, list;
+    if (step <= 0) list = [[tracks[0][0], 0]];
+    else if (step === 1) list = tracks[0].slice(1).map(tr => [tr, 0]);
+    else list = tracks[step === 2 ? 0 : 1].slice(1).map(tr => [tr, step === 2 ? 1 : 0]);
+    if (step === 2) tracks[1].forEach(tr => { c.strokeStyle = "rgba(147,163,196,.45)"; c.lineWidth = 1.5; path(tr.pts, sc, cx, cy, grow); });
+    list.forEach(([tr, faint]) => {
+      if (tr.hit) hits++;
+      c.strokeStyle = faint ? "rgba(255,93,71,.16)" : tr.hit ? "rgba(255,93,71,.85)" : "rgba(147,163,196,.55)";
+      c.lineWidth = step <= 0 ? 4 : 1.5; path(tr.pts, sc, cx, cy, step === 2 ? 1e9 : grow);
+    });
+    if (step === 1 || step === 3) cap.textContent = hits + " of " + N + " clones hit Earth (" + (100 * hits / N).toFixed(1) + "%) in this sample.";
+    else cap.textContent = caps[Math.max(0, step)];
+    if (k < 1) requestAnimationFrame(draw);
+  }
+  const chs = document.querySelectorAll(".chapter");
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    chs.forEach(x => x.classList.toggle("on", x === e.target));
+    const s = +e.target.dataset.step; if (s !== step){ step = s; t0 = performance.now(); draw(); }
+  }), {rootMargin: "-45% 0px -45% 0px"});
+  chs.forEach(x => io.observe(x));
+  step = 0; chs[0].classList.add("on"); draw();
+})();
+</script>
+</body>
+</html>

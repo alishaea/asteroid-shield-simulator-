@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "author": "AsteroidShield team",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "board-ssd1306", "id": "oled", "top": -120, "left": 160, "attrs": { "i2cAddress": "0x3c" } },
+    { "type": "wokwi-led", "id": "ledG", "top": 20, "left": 260, "attrs": { "color": "green" } },
+    { "type": "wokwi-led", "id": "ledY", "top": 20, "left": 300, "attrs": { "color": "yellow" } },
+    { "type": "wokwi-led", "id": "ledR", "top": 20, "left": 340, "attrs": { "color": "red" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": 110, "left": 250, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r2", "top": 110, "left": 290, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r3", "top": 110, "left": 330, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-buzzer", "id": "bz", "top": 20, "left": 400, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "pot", "top": 200, "left": 160, "attrs": {} },
+    { "type": "wokwi-pushbutton", "id": "btn", "top": 210, "left": 300, "attrs": { "color": "red", "label": "LAUNCH" } }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+    [ "oled:SDA", "esp:D21", "blue", [] ],
+    [ "oled:SCL", "esp:D22", "yellow", [] ],
+    [ "oled:VCC", "esp:3V3", "red", [] ],
+    [ "oled:GND", "esp:GND.1", "black", [] ],
+    [ "esp:D25", "ledG:A", "green", [] ],
+    [ "esp:D26", "ledY:A", "gold", [] ],
+    [ "esp:D27", "ledR:A", "red", [] ],
+    [ "ledG:C", "r1:1", "black", [] ],
+    [ "ledY:C", "r2:1", "black", [] ],
+    [ "ledR:C", "r3:1", "black", [] ],
+    [ "r1:2", "esp:GND.1", "black", [] ],
+    [ "r2:2", "esp:GND.1", "black", [] ],
+    [ "r3:2", "esp:GND.1", "black", [] ],
+    [ "bz:2", "esp:D14", "orange", [] ],
+    [ "bz:1", "esp:GND.1", "black", [] ],
+    [ "pot:SIG", "esp:D34", "violet", [] ],
+    [ "pot:VCC", "esp:3V3", "red", [] ],
+    [ "pot:GND", "esp:GND.1", "black", [] ],
+    [ "btn:1.l", "esp:D4", "white", [] ],
+    [ "btn:2.l", "esp:GND.1", "black", [] ]
+  ],
+  "dependencies": {}
+}
