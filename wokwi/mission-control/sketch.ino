@@ -1,6 +1,7 @@
 // AsteroidShield MISSION CONTROL - ESP32 console (runs in Wokwi)
 // TFT screen animates the asteroid clone cloud, the LED ring shows risk,
-// the 7-segment shows lead time, the buzzer gives alarms.
+// the 7-segment shows lead time, the buzzer plays sounds:
+// start-up tune, launch whoosh, impact boom, RED siren, YELLOW warning, GREEN victory tune.
 // AUTO mode plays every strategy by itself. Blue button = AUTO/MANUAL.
 // In MANUAL: knob = push size, slider = days before impact, green button = LAUNCH.
 // Impact probabilities below come from our simulation (summary_cpu.csv).
@@ -171,18 +172,53 @@ void showSegment(int s) {
   }
 }
 
+// ---------------- sounds ----------------
+void beep(int f, int ms) { tone(BUZZER, f, ms); delay(ms + 15); }
+
+void startupTune() {                    // rising "systems online" tune
+  int notes[] = {523, 659, 784, 1047};
+  for (int i = 0; i < 4; i++) beep(notes[i], 120);
+  beep(1319, 260);
+}
+
+void whoosh() {                         // launch: falling sweep
+  for (int f = 1600; f >= 300; f -= 100) { tone(BUZZER, f, 18); delay(20); }
+}
+
+void boom() {                           // clones reaching Earth: low rumble
+  for (int i = 0; i < 6; i++) { tone(BUZZER, 120 - i * 12, 60); delay(70); }
+}
+
+void siren() {                          // RED: up-down siren, 2 cycles
+  for (int c = 0; c < 2; c++) {
+    for (int f = 500; f <= 1000; f += 50) { tone(BUZZER, f, 20); delay(22); }
+    for (int f = 1000; f >= 500; f -= 50) { tone(BUZZER, f, 20); delay(22); }
+  }
+}
+
+void warning() {                        // YELLOW: two double beeps
+  for (int i = 0; i < 2; i++) { beep(880, 90); beep(880, 90); delay(150); }
+}
+
+void victory() {                        // GREEN: short victory tune
+  beep(784, 120); beep(784, 120); beep(784, 120); beep(988, 360);
+  beep(880, 120); beep(988, 120); beep(1175, 400);
+}
+
 void sound(float p) {
-  if (p > 0.10)       { for (int i = 0; i < 3; i++) { tone(BUZZER, 400, 120); delay(170); } }
-  else if (p >= 0.01) { for (int i = 0; i < 2; i++) { tone(BUZZER, 800, 100); delay(150); } }
-  else                { tone(BUZZER, 600, 100); delay(120); tone(BUZZER, 900, 100); delay(120); tone(BUZZER, 1200, 180); delay(200); }
+  if (p > 0.10)       siren();
+  else if (p >= 0.01) warning();
+  else                victory();
 }
 
 void launch(int s) {
   current = s;
   Serial.printf("LAUNCH %s -> impact probability %.1f%% (%s)\n", NAMES[s], PROB[s] * 100, levelName(PROB[s]));
   showSegment(s);
+  whoosh();
   spinRing();
   animate(s);
+  if (PROB[s] * CLONES >= 0.5) boom();   // some clones hit Earth
   showRing(PROB[s]);
   drawStatus();
   sound(PROB[s]);
@@ -191,8 +227,8 @@ void launch(int s) {
 int readSelection() {
   int dvIdx = map(analogRead(KNOB_DV), 0, 4095, 0, 3);        // 0 = none, 1 = 5, 2 = 10, 3 = 20 m/s
   int leadIdx = map(analogRead(SLIDE_LEAD), 0, 4095, 0, 2);   // 0 = 60, 1 = 180, 2 = 300 days
-  if (dvIdx < 0) dvIdx = 0; if (dvIdx > 3) dvIdx = 3;
-  if (leadIdx < 0) leadIdx = 0; if (leadIdx > 2) leadIdx = 2;
+  dvIdx = constrain(dvIdx, 0, 3);
+  leadIdx = constrain(leadIdx, 0, 2);
   return dvIdx == 0 ? 0 : 1 + leadIdx * 3 + (dvIdx - 1);
 }
 
@@ -204,7 +240,8 @@ void splash() {
   tft.setCursor(70, 120); tft.print("Mission Control");
   tft.setTextSize(1); tft.setTextColor(ILI9341_LIGHTGREY);
   tft.setCursor(40, 160); tft.print("Parallel asteroid deflection simulator");
-  delay(1500);
+  startupTune();
+  delay(800);
 }
 
 void setup() {
